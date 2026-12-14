@@ -15,7 +15,8 @@ self.addEventListener('push', (e) => {
       tag: d.cmd != null ? 'juken-' + d.cmd : 'juken',
       icon: 'icon-192.png',
       badge: 'icon-192.png',
-      data: { url: self.registration.scope },
+      // url：開く画面（#review など）。アプリの中の画面だけにする
+      data: { hash: typeof d.url === 'string' && /^#[a-z]+$/.test(d.url) ? d.url : '' },
     }),
   )
 })
@@ -23,6 +24,7 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
   const url = self.registration.scope
+  const hash = (e.notification.data && e.notification.data.hash) || ''
   e.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
@@ -30,10 +32,11 @@ self.addEventListener('notificationclick', (e) => {
         if (c.url.startsWith(url)) {
           await c.focus()
           c.postMessage('sync')
+          if (hash) c.postMessage('open:' + hash)
           return
         }
       }
-      await self.clients.openWindow(url)
+      await self.clients.openWindow(url + hash)
     })(),
   )
 })
