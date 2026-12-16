@@ -7,9 +7,9 @@ import type { AppState } from './types'
 
 const WIN_PREFIX = 'rpg-win:'
 /** j体目のボス（敵番号 3j+2）の懸賞金 */
-export const BOSS_PRIZE = Array.from({ length: 10 }, (_, j) => Math.round(5 + 2.5 * j))
+export const BOSS_PRIZE = Array.from({ length: 10 }, (_, j) => 250 + 125 * j)
 /** j体目のボスの1日の上納金 */
-export const BOSS_DAILY = Array.from({ length: 10 }, (_, j) => 1 + Math.floor(j / 2))
+export const BOSS_DAILY = Array.from({ length: 10 }, (_, j) => 20 + 10 * j)
 
 export const bossOf = (n: number) => (n % 3 === 2 ? (n - 2) / 3 : -1)
 

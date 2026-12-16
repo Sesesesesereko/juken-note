@@ -250,8 +250,8 @@ export interface SpinSummary {
   /** まとめた時点の、最後のボーナスからの回転数 */
   区切り後: number
   at: number
-  /** 2＝2026-12-16 からの単位（それより前のまとめは1/100で数える） */
-  v?: 2
+  /** お金の単位の版（rewards.ts の unit）。3＝2026-12-17 から */
+  v?: 2 | 3
 }
 
 export interface Spin {
@@ -263,8 +263,8 @@ export interface Spin {
   種類?: "レバー" | "払い出し"
   /** 使ったメダル（無ければ3） */
   費用?: number
-  /** 2＝2026-12-16 からの単位（無い記録のコインは1/100で数える） */
-  v?: 2
+  /** お金の単位の版（rewards.ts の unit）。3＝2026-12-17 から */
+  v?: 2 | 3
   役?: string
   /** このレバーで成立したボーナス */
   成立?: "BIG" | "REG"
@@ -279,8 +279,8 @@ export interface ShopItem {
   値段: number
   at: number
   削除: boolean
-  /** 2＝2026-12-16 からの単位（無いものは1/100の値段） */
-  v?: 2
+  /** お金の単位の版（rewards.ts の unit）。3＝2026-12-17 から */
+  v?: 2 | 3
 }
 export interface Buy {
   id: string
@@ -289,6 +289,6 @@ export interface Buy {
   名前: string
   /** 交換したときの値段 */
   値段: number
-  /** 2＝2026-12-16 からの単位（無い記録の値段は1/100で数える） */
-  v?: 2
+  /** お金の単位の版（rewards.ts の unit）。3＝2026-12-17 から */
+  v?: 2 | 3
 }

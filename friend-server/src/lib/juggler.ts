@@ -1,4 +1,4 @@
-import { SPIN_COST, unit, wallet } from './rewards'
+import { SPIN_COST, unit, V, wallet } from './rewards'
 import type { AppState, Spin, SpinSummary } from './types'
 
 // ジャグラー風のスロット。抽選はレバーを引いた瞬間。リールは押した位置から最大4コマ滑って、抽選の結果に合わせて止まる。
@@ -38,8 +38,8 @@ const WEIGHT: [Outcome, number][] = [
   ['ベル', 66],
   ['星', 66],
 ]
-/** 払い出し（コイン）。2026-12-16 に1/10にした（1回のメダルは10倍） */
-export const PAY: Record<Outcome, number> = { BIG: 66, REG: 26, ぶどう: 1, チェリー: 2, ベル: 15, 星: 15, リプレイ: 0, はずれ: 0 }
+/** 払い出し（コイン。1コイン＝10円） */
+export const PAY: Record<Outcome, number> = { BIG: 660, REG: 260, ぶどう: 10, チェリー: 20, ベル: 150, 星: 150, リプレイ: 0, はずれ: 0 }
 /** ボーナス中に回せるゲーム数（コインはそろえた時に全部もらえる。ゲームは払い出しを見せる時間） */
 export const BONUS_GAMES = { BIG: 8, REG: 3 } as const
 /** 払い出しを毎ゲームに分ける（合計は total と同じ。端数は後ろのゲームに足す） */
@@ -179,7 +179,7 @@ export function compactSpins(s: AppState, now: number): AppState {
     コイン: base.コイン * unit(base) + old.reduce((a, x) => a + x.コイン * unit(x), 0),
     ...t,
     at: now,
-    v: 2,
+    v: V,
   }
   return { ...s, スロット集計: sum, spins: list.filter((x) => x.at >= cut) }
 }
@@ -201,7 +201,7 @@ export function lever(s: AppState, today: string, rand: () => number, now: numbe
   const pend = pending(s)
   const free = !!pend || freeNext(s)
   if (!free && wallet(s, today).medals < SPIN_COST) throw new Error('メダルが足りません')
-  const rec: Spin = { id, at: now, 絵柄: ['', '', ''], コイン: 0, 種類: 'レバー', 費用: free ? 0 : SPIN_COST, v: 2 }
+  const rec: Spin = { id, at: now, 絵柄: ['', '', ''], コイン: 0, 種類: 'レバー', 費用: free ? 0 : SPIN_COST, v: V }
   let plan: Plan
   if (pend) plan = { id, role: 'ボーナス', bonus: pend.bonus, announce: 'lit', free, flag: pend.id }
   else {
@@ -227,7 +227,7 @@ export function finish(s: AppState, p: Plan, lines: string[][], now: number, id:
   const bonus = o === 'BIG' || o === 'REG'
   const chain = bonus ? rollChain(rand) : []
   const pay = PAY[o] + chain.reduce((a, k) => a + PAY[k], 0)
-  const rec: Spin = { id, at: now, 絵柄: lines[line] as [string, string, string], コイン: pay, 種類: '払い出し', 費用: 0, 役: o, v: 2 }
+  const rec: Spin = { id, at: now, 絵柄: lines[line] as [string, string, string], コイン: pay, 種類: '払い出し', 費用: 0, 役: o, v: V }
   if (bonus && p.flag) rec.消化 = p.flag
   if (chain.length) rec.連 = chain
   return { state: { ...s, spins: [...spins(s), rec] }, pay, outcome: o, line, chain }

@@ -1,5 +1,5 @@
 import { jstDate } from './date'
-import { wallet } from './rewards'
+import { V, wallet } from './rewards'
 import type { AppState } from './types'
 
 // ご褒美のお金で装備を買い、オリジナルの敵を弱い順に倒していくミニRPG。
@@ -10,7 +10,7 @@ const WIN_PREFIX = 'rpg-win:'
 const FEE_PREFIX = 'rpg-fee:'
 
 /** 挑戦料（コイン）。負けても戻らない。強い敵ほど高い */
-export const FEE = Array.from({ length: 30 }, (_, i) => 1 + Math.floor(i / 10))
+export const FEE = Array.from({ length: 30 }, (_, i) => 25 + 5 * i)
 
 export type Slot = '武器' | '防具' | '魔法'
 export interface Gear { id: string; 種類: Slot; 段: number; 名前: string; 説明: string; 値段: number; atk?: number; def?: number; hp?: number; spell?: number }
@@ -27,7 +27,7 @@ const ID: Record<Slot, string> = { 武器: 'w', 防具: 'a', 魔法: 'm' }
 export const GEAR: Gear[] = SLOTS.flatMap((slot, si) =>
   NAMES[slot].map(([名前, 説明], i) => {
     const t = i + 1, k = i * 3 + si
-    const g: Gear = { id: ID[slot] + t, 種類: slot, 段: t, 名前, 説明, 値段: Math.round(6 + k * 1.2) }
+    const g: Gear = { id: ID[slot] + t, 種類: slot, 段: t, 名前, 説明, 値段: 300 + k * 60 }
     if (slot === '武器') g.atk = Math.round(4 + 5 * t + 0.25 * t * t)
     if (slot === '防具') { g.def = Math.round(1.5 * t + 0.1 * t * t); g.hp = Math.round(15 * t + 1.2 * t * t) }
     if (slot === '魔法') g.spell = Math.round(10 * t + t * t)
@@ -108,7 +108,7 @@ export function buyGear(s: AppState, today: string, gearId: string, now: number,
   if (owned(s).has(g.id)) throw new Error('もう持っています')
   if (!gearUnlocked(s, g.段)) throw new Error(`あと${UNLOCK[g.段] - progress(s)}体倒すと買えます`)
   if (wallet(s, today).coins < g.値段) throw new Error('お金が足りません')
-  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: RPG_PREFIX + g.id, 名前: g.名前, 値段: g.値段, v: 2 }] }
+  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: RPG_PREFIX + g.id, 名前: g.名前, 値段: g.値段, v: V }] }
 }
 
 /** 倒した敵の数（＝次に戦う敵の番号） */
@@ -123,7 +123,7 @@ export function recordWin(s: AppState, n: number, now: number, id: string): AppS
   const p = progress(s)
   if (n > p || n >= ENEMIES.length) throw new Error('まだ戦えない敵です')
   if (n < p) return s
-  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: WIN_PREFIX + n, 名前: `${ENEMIES[n].名前}を倒した`, 値段: 0, v: 2 }] }
+  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: WIN_PREFIX + n, 名前: `${ENEMIES[n].名前}を倒した`, 値段: 0, v: V }] }
 }
 
 /** 1日に挑める回数 */
@@ -139,7 +139,7 @@ export function payFee(s: AppState, today: string, n: number, now: number, id: s
   if (triesLeft(s, today) <= 0) throw new Error('今日はもう挑めません')
   const fee = feeFor(s, n)
   if (wallet(s, today).coins < fee) throw new Error('お金が足りません')
-  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: FEE_PREFIX + n, 名前: `${ENEMIES[n].名前}に挑戦`, 値段: fee, v: 2 }] }
+  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: FEE_PREFIX + n, 名前: `${ENEMIES[n].名前}に挑戦`, 値段: fee, v: V }] }
 }
 
 /** RPGの記録（装備・撃破・挑戦料）か */
