@@ -5,7 +5,11 @@ import type { AppState, Task } from './types'
 // ご褒美：メダルとコインは保存せず、記録と予定から毎回数える
 
 export const REWARD_START = '2026-12-13'
-export const SPIN_COST = 3
+/** スロット1回のメダル（2026-12-16 から30。前は3） */
+export const SPIN_COST = 30
+const OLD_SPIN_COST = 3
+/** コインの単位：2026-12-16 にお金の量を1/100にした。それより前の記録（v なし）は1/100で数える */
+export const unit = (r: { v?: number }) => (r.v === 2 ? 1 : 0.01)
 /** perHour：終わったタスク1つにつき、時間1時間あたり。noHour：時間の書いていないタスク */
 export const MEDAL = { pos: 30, plan: 90, extraMin: 3, extraMax: 120, perHour: 10, noHour: 5 }
 
@@ -38,8 +42,10 @@ export function wallet(s: AppState, today: string): { medals: number; coins: num
   const got = medalDays(s, today).reduce((a, d) => a + dayMedals(s, d).total, 0)
   const spins = s.spins ?? []
   const base = s.スロット集計
-  const earned = (base?.コイン ?? 0) + spins.reduce((a, x) => a + x.コイン, 0) + bossIncome(s, today)
-  const spent = (s.buys ?? []).reduce((a, b) => a + b.値段, 0)
+  const raw = (base ? base.コイン * unit(base) : 0) + spins.reduce((a, x) => a + x.コイン * unit(x), 0) + bossIncome(s, today)
+  const spent = (s.buys ?? []).reduce((a, b) => a + b.値段 * unit(b), 0)
+  // 1/100 にした前の記録で端数が出るので、切り捨てて整数にする
+  const earned = Math.floor(raw + 1e-6)
   const has = new Set((s.pos ?? []).filter((p) => !p.削除).map((p) => p.日付))
   let d = has.has(today) ? today : addDays(today, -1)
   let streak = 0
@@ -47,14 +53,16 @@ export function wallet(s: AppState, today: string): { medals: number; coins: num
     streak++
     d = addDays(d, -1)
   }
-  return { medals: got - (base?.費用 ?? 0) - spins.reduce((a, x) => a + (x.費用 ?? SPIN_COST), 0), coins: earned - spent, earned, streak }
+  return { medals: got - (base?.費用 ?? 0) - spins.reduce((a, x) => a + (x.費用 ?? OLD_SPIN_COST), 0), coins: Math.floor(raw - spent + 1e-6), earned, streak }
 }
 
 export function buy(s: AppState, today: string, itemId: string, now: number, id: string): AppState {
-  const item = CATALOG.find((c) => c.id === itemId) ?? (s.shop ?? []).find((i) => i.id === itemId && !i.削除)
+  const shop = (s.shop ?? []).find((i) => i.id === itemId && !i.削除)
+  const item = CATALOG.find((c) => c.id === itemId) ?? shop
   if (!item) throw new Error("その商品はありません")
-  if (wallet(s, today).coins < item.値段) throw new Error("コインが足りません")
-  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: item.id, 名前: item.名前, 値段: item.値段 }] }
+  const price = shop && shop.v !== 2 ? Math.max(1, Math.round(shop.値段 / 100)) : item.値段
+  if (wallet(s, today).coins < price) throw new Error("コインが足りません")
+  return { ...s, buys: [...(s.buys ?? []), { id, at: now, 商品id: item.id, 名前: item.名前, 値段: price, v: 2 }] }
 }
 
 // ---- 予定外の勉強のタイマー ----
@@ -89,53 +97,53 @@ export interface Prize {
   説明: string
 }
 export const CATALOG: Prize[] = [
-  { id: 'c-gacha', 名前: 'ガチャガチャ 3回', 値段: 1500, 絵: 'gacha', 区分: '今すぐ', 説明: '推しが出るまで…は3回まで' },
-  { id: 'c-sleepin', 名前: '朝30分 寝坊していい券', 値段: 2000, 絵: 'sleep', 区分: '今すぐ', 説明: '休みの日に1回。目覚ましを30分遅く' },
-  { id: 'c-video', 名前: '好きな動画 1時間 見放題', 値段: 3000, 絵: 'video', 区分: '今すぐ', 説明: '罪悪感ゼロで見ていい1時間' },
-  { id: 'c-sweets', 名前: 'コンビニの新作スイーツ', 値段: 3000, 絵: 'cake', 区分: '今すぐ', 説明: '気になってたあれを1つ' },
-  { id: 'c-gamehour', 名前: 'ゲーム 1時間 解禁', 値段: 4000, 絵: 'game', 区分: '今すぐ', 説明: 'ログボだけじゃなく、ちゃんと遊ぶ' },
-  { id: 'c-boba', 名前: 'タピオカ・好きなドリンク', 値段: 5000, 絵: 'boba', 区分: '今すぐ', 説明: 'トッピング増しもOK' },
-  { id: 'c-frappe', 名前: 'カフェの新作フラペチーノ', 値段: 6500, 絵: 'cafe', 区分: '今すぐ', 説明: 'カスタム自由・サイズ最大で' },
-  { id: 'c-kakin', 名前: 'スマホゲーの課金 1,000円分', 値段: 10000, 絵: 'phone', 区分: '今すぐ', 説明: 'ガチャでもスキンでも' },
-  { id: 'c-manga', 名前: '読みたかった漫画 2冊', 値段: 12000, 絵: 'manga', 区分: '今すぐ', 説明: '新刊でも、一気読み用でも' },
-  { id: 'c-cosme', 名前: 'ちょっといいコスメ・ヘアケア', 値段: 15000, 絵: 'cosme', 区分: '今すぐ', 説明: 'リップ・ワックス・ヘアオイルなど' },
-  { id: 'c-sushi', 名前: '回転寿司 好きなだけ', 値段: 20000, 絵: 'sushi', 区分: '今すぐ', 説明: '皿の枚数を気にしない日' },
-  { id: 'c-oshi', 名前: '推しのグッズ 1つ', 値段: 20000, 絵: 'star', 区分: '今すぐ', 説明: 'アクスタ・缶バッジ・タオルなど' },
-  { id: 'c-karaoke', 名前: 'カラオケ フリータイム', 値段: 15000, 絵: 'mic', 区分: '受験後', 説明: '友だちと声が枯れるまで' },
-  { id: 'c-clothes', 名前: '好きな服 ひとそろい', 値段: 50000, 絵: 'shirt', 区分: '受験後', 説明: '春から着る服を全身で' },
-  { id: 'c-game', 名前: 'ゲームソフト 1本', 値段: 60000, 絵: 'game', 区分: '受験後', 説明: '受験が終わったら思いきり' },
-  { id: 'c-sneaker', 名前: '欲しかったスニーカー', 値段: 70000, 絵: 'sneaker', 区分: '受験後', 説明: '新しい通学路はこれで' },
-  { id: 'c-earphone', 名前: 'ワイヤレスイヤホン', 値段: 80000, 絵: 'earphone', 区分: '受験後', 説明: 'ノイキャン付きのいいやつ' },
-  { id: 'c-themepark', 名前: 'テーマパークで1日遊ぶ', 値段: 100000, 絵: 'ticket', 区分: '受験後', 説明: 'チケット代＋食べ歩き' },
-  { id: 'c-travel', 名前: '卒業旅行の資金 1万円', 値段: 100000, 絵: 'travel', 区分: '受験後', 説明: '友だちとの旅行の足しに' },
-  { id: 'c-live', 名前: '推しのライブに行く', 値段: 120000, 絵: 'penlight', 区分: '受験後', 説明: 'チケット＋グッズ＋交通費' },
+  { id: 'c-gacha', 名前: 'ガチャガチャ 3回', 値段: 15, 絵: 'gacha', 区分: '今すぐ', 説明: '推しが出るまで…は3回まで' },
+  { id: 'c-sleepin', 名前: '朝30分 寝坊していい券', 値段: 20, 絵: 'sleep', 区分: '今すぐ', 説明: '休みの日に1回。目覚ましを30分遅く' },
+  { id: 'c-video', 名前: '好きな動画 1時間 見放題', 値段: 30, 絵: 'video', 区分: '今すぐ', 説明: '罪悪感ゼロで見ていい1時間' },
+  { id: 'c-sweets', 名前: 'コンビニの新作スイーツ', 値段: 30, 絵: 'cake', 区分: '今すぐ', 説明: '気になってたあれを1つ' },
+  { id: 'c-gamehour', 名前: 'ゲーム 1時間 解禁', 値段: 40, 絵: 'game', 区分: '今すぐ', 説明: 'ログボだけじゃなく、ちゃんと遊ぶ' },
+  { id: 'c-boba', 名前: 'タピオカ・好きなドリンク', 値段: 50, 絵: 'boba', 区分: '今すぐ', 説明: 'トッピング増しもOK' },
+  { id: 'c-frappe', 名前: 'カフェの新作フラペチーノ', 値段: 65, 絵: 'cafe', 区分: '今すぐ', 説明: 'カスタム自由・サイズ最大で' },
+  { id: 'c-kakin', 名前: 'スマホゲーの課金 1,000円分', 値段: 100, 絵: 'phone', 区分: '今すぐ', 説明: 'ガチャでもスキンでも' },
+  { id: 'c-manga', 名前: '読みたかった漫画 2冊', 値段: 120, 絵: 'manga', 区分: '今すぐ', 説明: '新刊でも、一気読み用でも' },
+  { id: 'c-cosme', 名前: 'ちょっといいコスメ・ヘアケア', 値段: 150, 絵: 'cosme', 区分: '今すぐ', 説明: 'リップ・ワックス・ヘアオイルなど' },
+  { id: 'c-sushi', 名前: '回転寿司 好きなだけ', 値段: 200, 絵: 'sushi', 区分: '今すぐ', 説明: '皿の枚数を気にしない日' },
+  { id: 'c-oshi', 名前: '推しのグッズ 1つ', 値段: 200, 絵: 'star', 区分: '今すぐ', 説明: 'アクスタ・缶バッジ・タオルなど' },
+  { id: 'c-karaoke', 名前: 'カラオケ フリータイム', 値段: 150, 絵: 'mic', 区分: '受験後', 説明: '友だちと声が枯れるまで' },
+  { id: 'c-clothes', 名前: '好きな服 ひとそろい', 値段: 500, 絵: 'shirt', 区分: '受験後', 説明: '春から着る服を全身で' },
+  { id: 'c-game', 名前: 'ゲームソフト 1本', 値段: 600, 絵: 'game', 区分: '受験後', 説明: '受験が終わったら思いきり' },
+  { id: 'c-sneaker', 名前: '欲しかったスニーカー', 値段: 700, 絵: 'sneaker', 区分: '受験後', 説明: '新しい通学路はこれで' },
+  { id: 'c-earphone', 名前: 'ワイヤレスイヤホン', 値段: 800, 絵: 'earphone', 区分: '受験後', 説明: 'ノイキャン付きのいいやつ' },
+  { id: 'c-themepark', 名前: 'テーマパークで1日遊ぶ', 値段: 1000, 絵: 'ticket', 区分: '受験後', 説明: 'チケット代＋食べ歩き' },
+  { id: 'c-travel', 名前: '卒業旅行の資金 1万円', 値段: 1000, 絵: 'travel', 区分: '受験後', 説明: '友だちとの旅行の足しに' },
+  { id: 'c-live', 名前: '推しのライブに行く', 値段: 1200, 絵: 'penlight', 区分: '受験後', 説明: 'チケット＋グッズ＋交通費' },
 ]
 
-// ---- おすすめのご褒美（景品）。1コイン＝10円。1日がんばると、およそ1,500〜3,000コイン ----
+// ---- おすすめのご褒美（景品）。1コイン＝10円。1日がんばると、およそ15〜30コイン（2026-12-16 に1/100にした） ----
 
 export const SHOP_PRESETS: [名前: string, 値段: number][] = [
-  ['駄菓子 10個', 1000],
-  ['好きなジュース 1本', 1500],
-  ['コンビニスイーツ', 3000],
-  ['お菓子の詰め合わせ', 5000],
-  ['ギフト券 500円分', 5000],
-  ['好きな漫画 1冊', 6000],
-  ['カフェの好きなドリンク', 7000],
-  ['ちょっといいシャーペン', 8000],
-  ['図書カード 1,000円分', 10000],
-  ['コンビニで1,000円分 好きなもの', 10000],
-  ['推しのグッズ 1つ', 20000],
-  ['ギフト券 3,000円分', 30000],
-  ['お取り寄せグルメ', 30000],
-  ['好きな服 1着', 50000],
-  ['受験後：ゲームソフト 1本', 60000],
-  ['受験後：ワイヤレスイヤホン', 80000],
-  ['受験後：旅行券 1万円分', 100000],
+  ['駄菓子 10個', 10],
+  ['好きなジュース 1本', 15],
+  ['コンビニスイーツ', 30],
+  ['お菓子の詰め合わせ', 50],
+  ['ギフト券 500円分', 50],
+  ['好きな漫画 1冊', 60],
+  ['カフェの好きなドリンク', 70],
+  ['ちょっといいシャーペン', 80],
+  ['図書カード 1,000円分', 100],
+  ['コンビニで1,000円分 好きなもの', 100],
+  ['推しのグッズ 1つ', 200],
+  ['ギフト券 3,000円分', 300],
+  ['お取り寄せグルメ', 300],
+  ['好きな服 1着', 500],
+  ['受験後：ゲームソフト 1本', 600],
+  ['受験後：ワイヤレスイヤホン', 800],
+  ['受験後：旅行券 1万円分', 1000],
 ]
 
 /** おすすめのご褒美を、まだショップにない名前の分だけ並べる */
 export function addPresets(s: AppState, now: number): { state: AppState; added: number } {
   const have = new Set((s.shop ?? []).filter((i) => !i.削除).map((i) => i.名前))
-  const add = SHOP_PRESETS.filter(([名前]) => !have.has(名前)).map(([名前, 値段], k) => ({ id: `p${now.toString(36)}-${k}`, 名前, 値段, at: now, 削除: false }))
+  const add = SHOP_PRESETS.filter(([名前]) => !have.has(名前)).map(([名前, 値段], k) => ({ id: `p${now.toString(36)}-${k}`, 名前, 値段, at: now, 削除: false, v: 2 as const }))
   return { state: add.length ? { ...s, shop: [...(s.shop ?? []), ...add] } : s, added: add.length }
 }

@@ -1,4 +1,4 @@
-import { SPIN_COST, wallet } from './rewards'
+import { SPIN_COST, unit, wallet } from './rewards'
 import type { AppState, Spin, SpinSummary } from './types'
 
 // ジャグラー風のスロット。抽選はレバーを引いた瞬間。リールは押した位置から最大4コマ滑って、抽選の結果に合わせて止まる。
@@ -38,16 +38,14 @@ const WEIGHT: [Outcome, number][] = [
   ['ベル', 66],
   ['星', 66],
 ]
-export const PAY: Record<Outcome, number> = { BIG: 660, REG: 260, ぶどう: 10, チェリー: 20, ベル: 150, 星: 150, リプレイ: 0, はずれ: 0 }
+/** 払い出し（コイン）。2026-12-16 に1/10にした（1回のメダルは10倍） */
+export const PAY: Record<Outcome, number> = { BIG: 66, REG: 26, ぶどう: 1, チェリー: 2, ベル: 15, 星: 15, リプレイ: 0, はずれ: 0 }
 /** ボーナス中に回せるゲーム数（コインはそろえた時に全部もらえる。ゲームは払い出しを見せる時間） */
 export const BONUS_GAMES = { BIG: 8, REG: 3 } as const
 /** 払い出しを毎ゲームに分ける（合計は total と同じ。端数は後ろのゲームに足す） */
 export function bonusPays(kind: Bonus, total: number): number[] {
-  // 円で見せるので10コイン（1円）単位で分け、10未満の端数は最後のゲームに足す
-  const n = BONUS_GAMES[kind], tens = Math.floor(total / 10), base = Math.floor(tens / n), rest = tens - base * n
-  const out = Array.from({ length: n }, (_, i) => (base + (i >= n - rest ? 1 : 0)) * 10)
-  out[n - 1] += total - tens * 10
-  return out
+  const n = BONUS_GAMES[kind], base = Math.floor(total / n), rest = total - base * n
+  return Array.from({ length: n }, (_, i) => base + (i >= n - rest ? 1 : 0))
 }
 export const luckyDay = (date: string) => date.slice(8).includes('7')
 
@@ -176,10 +174,12 @@ export function compactSpins(s: AppState, now: number): AppState {
   const t = tally(base, old)
   const sum: SpinSummary = {
     前: cut,
-    費用: base.費用 + old.reduce((a, x) => a + (x.費用 ?? SPIN_COST), 0),
-    コイン: base.コイン + old.reduce((a, x) => a + x.コイン, 0),
+    費用: base.費用 + old.reduce((a, x) => a + (x.費用 ?? 3), 0),
+    // 前の単位の記録は1/100にして、新しい単位でまとめる
+    コイン: base.コイン * unit(base) + old.reduce((a, x) => a + x.コイン * unit(x), 0),
     ...t,
     at: now,
+    v: 2,
   }
   return { ...s, スロット集計: sum, spins: list.filter((x) => x.at >= cut) }
 }
@@ -201,7 +201,7 @@ export function lever(s: AppState, today: string, rand: () => number, now: numbe
   const pend = pending(s)
   const free = !!pend || freeNext(s)
   if (!free && wallet(s, today).medals < SPIN_COST) throw new Error('メダルが足りません')
-  const rec: Spin = { id, at: now, 絵柄: ['', '', ''], コイン: 0, 種類: 'レバー', 費用: free ? 0 : SPIN_COST }
+  const rec: Spin = { id, at: now, 絵柄: ['', '', ''], コイン: 0, 種類: 'レバー', 費用: free ? 0 : SPIN_COST, v: 2 }
   let plan: Plan
   if (pend) plan = { id, role: 'ボーナス', bonus: pend.bonus, announce: 'lit', free, flag: pend.id }
   else {
@@ -227,7 +227,7 @@ export function finish(s: AppState, p: Plan, lines: string[][], now: number, id:
   const bonus = o === 'BIG' || o === 'REG'
   const chain = bonus ? rollChain(rand) : []
   const pay = PAY[o] + chain.reduce((a, k) => a + PAY[k], 0)
-  const rec: Spin = { id, at: now, 絵柄: lines[line] as [string, string, string], コイン: pay, 種類: '払い出し', 費用: 0, 役: o }
+  const rec: Spin = { id, at: now, 絵柄: lines[line] as [string, string, string], コイン: pay, 種類: '払い出し', 費用: 0, 役: o, v: 2 }
   if (bonus && p.flag) rec.消化 = p.flag
   if (chain.length) rec.連 = chain
   return { state: { ...s, spins: [...spins(s), rec] }, pay, outcome: o, line, chain }
