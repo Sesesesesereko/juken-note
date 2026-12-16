@@ -1,0 +1,18 @@
+# 受験ノートのサーバー（友達用）。「Deploy to Cloudflare」ボタンで置く
+name = "juken-note-api"
+main = "server/src/index.ts"
+compatibility_date = "2026-12-16"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "juken-note"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

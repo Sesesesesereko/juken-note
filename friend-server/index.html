@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>受験ノート × Muse をはじめる</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 18px; line-height: 1.75; background: #1d2422; color: #e8ece9; }
+  h1 { font-size: 1.35em; margin: .2em 0 .6em; }
+  ol { padding-left: 1.3em; }
+  li { margin: 0 0 1.1em; }
+  a { color: #9fd9bf; }
+  .btn { display: inline-block; margin: 8px 0; }
+  .note { background: #2b3431; border-radius: 8px; padding: 10px 12px; font-size: .92em; }
+  code { background: #2b3431; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>受験ノート × Muse を自分用にはじめる</h1>
+<p>スマホだけでできます（15分くらい・お金はかかりません）。自分の計画や記録は、自分のサーバーにだけ入ります。</p>
+<ol>
+  <li><b>GitHub のアカウントを作る</b>（持っていればとばす）<br><a href="https://github.com/signup" target="_blank" rel="noopener">github.com/signup</a></li>
+  <li><b>Cloudflare のアカウントを作る</b>（無料。カードは要りません）<br><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com/sign-up</a></li>
+  <li><b>このボタンを押す</b><br>
+    <a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Sesesesesereko/juken-note/tree/main/friend-server" target="_blank" rel="noopener"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" height="32"></a><br>
+    Cloudflare にログインして、GitHub とつなぐ許可をし、名前などはそのままで、いちばん下の「作成してデプロイ（Create and deploy）」を押します。1〜2分待つと完成です。</li>
+  <li><b>できたサーバーを開く</b><br>完成の画面に出る <code>https://juken-note-api.〇〇.workers.dev</code> のうしろに <code>/setup</code> を付けて開きます。<br>
+    例：<code>https://juken-note-api.〇〇.workers.dev/setup</code></li>
+  <li><b>「合言葉を作る」を押して、すぐスクショ</b><br>合言葉は1回しか見られません。そのページに、アプリと Muse のつなぎ方がぜんぶ書いてあります。上から順にやれば終わりです。</li>
+</ol>
+<p class="note">わからなくなったら、このページのURLを Muse に送って「この手順を1つずつ案内して」と頼んでください。<br>合言葉は Muse のチャットには貼らず、コネクタの設定画面にだけ入れます。</p>
+</body>
+</html>
